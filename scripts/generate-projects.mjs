@@ -4,6 +4,8 @@ import { mkdir, readFile, readdir, rm, writeFile } from "node:fs/promises";
 
 const site = (process.env.SITE_URL || "https://lilpatter.github.io").replace(/\/$/, "");
 const { projects } = await (await fetch(`${site}/projects.json`)).json();
+// Each app's accent colour, which the site takes from its icon (projects.json only holds overrides).
+const accents = await fetch(`${site}/accents.json`).then((r) => (r.ok ? r.json() : {})).catch(() => ({}));
 // Each app's current version (from its latest GitHub release), which the site writes on every build.
 const versions = await fetch(`${site}/versions.json`).then((r) => (r.ok ? r.json() : {})).catch(() => ({}));
 
@@ -37,21 +39,45 @@ async function dataUrl(path) {
 const FONT = `Inter, -apple-system, BlinkMacSystemFont, "Segoe UI", Helvetica, Arial, sans-serif`;
 const STATUS_TEXT = { "in-development": "In development", beta: "Beta" };
 
-function panel(W, H, r) {
+// A panel of w × h at (x, y). With `glow` (a #rrggbb colour) its outline glows in that colour,
+// breathing slowly, with a light sweeping along it; the glow needs room around the panel.
+function panel(w, h, r, { x = 1, y = 1, glow } = {}) {
+  const glowDefs = glow
+    ? `<filter id="glow" x="-20%" y="-60%" width="140%" height="220%"><feGaussianBlur stdDeviation="7"/></filter>
+    <linearGradient id="sweep" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0" stop-color="#fff" stop-opacity="0"/>
+      <stop offset="0.5" stop-color="#fff" stop-opacity="0.9"/>
+      <stop offset="1" stop-color="#fff" stop-opacity="0"/>
+    </linearGradient>
+    <mask id="edge"><rect x="${x}" y="${y}" width="${w}" height="${h}" rx="${r}" fill="none" stroke="#fff" stroke-width="2"/></mask>`
+    : "";
+  const glowStyle = glow
+    ? `
+      .halo { animation: breathe 3.2s ease-in-out infinite; }
+      .sweep { animation: sweep 4.5s linear infinite; }
+      @keyframes breathe { 0%, 100% { opacity: 0.45; } 50% { opacity: 0.95; } }
+      @keyframes sweep { from { transform: translateX(-${w}px); } to { transform: translateX(${w}px); } }
+      @media (prefers-reduced-motion: reduce) { .halo, .sweep { animation: none; } }`
+    : "";
   return `<defs>
     <linearGradient id="sheen" x1="0" y1="0" x2="0" y2="1">
       <stop offset="0" stop-color="#ffffff" stop-opacity="0.05"/>
       <stop offset="1" stop-color="#ffffff" stop-opacity="0"/>
     </linearGradient>
+    ${glowDefs}
     <style>
       text { font-family: ${FONT}; fill: #e6edf3; }
       .strong { fill: #f0f6fc; font-weight: 600; }
       .soft { fill: #9da7b3; }
-      .muted { fill: #7d8590; }
+      .muted { fill: #7d8590; }${glowStyle}
     </style>
   </defs>
-  <rect x="1" y="1" width="${W - 2}" height="${H - 2}" rx="${r}" fill="#161b22"/>
-  <rect x="1" y="1" width="${W - 2}" height="${H - 2}" rx="${r}" fill="url(#sheen)" stroke="#30363d"/>`;
+  ${glow ? `<rect class="halo" x="${x}" y="${y}" width="${w}" height="${h}" rx="${r}" fill="${glow}" filter="url(#glow)"/>` : ""}
+  <rect x="${x}" y="${y}" width="${w}" height="${h}" rx="${r}" fill="#161b22"/>
+  <rect x="${x}" y="${y}" width="${w}" height="${h}" rx="${r}" fill="url(#sheen)" stroke="${glow || "#30363d"}"${glow ? ` stroke-opacity="0.75"` : ""}/>
+  ${glow ? `<g mask="url(#edge)"><rect class="sweep" x="${x}" y="${y - 2}" width="${w * 0.35}" height="${h + 4}" fill="url(#sweep)"/></g>` : ""}`
+    .replace(/\n\s*(?=\n)/g, "") // the lines left empty without a glow
+    .trimEnd();
 }
 
 function icon(href, x, y, size) {
@@ -68,7 +94,7 @@ function tile(p, iconUrl) {
   const top = tagline.length > 1 ? 47 : 55;
   return `<svg xmlns="http://www.w3.org/2000/svg" width="${W}" height="${H}" viewBox="0 0 ${W} ${H}" role="img" aria-label="${esc(p.name)}: ${esc(p.tagline)}">
   <title>${esc(p.name)}</title>
-  ${panel(W, H, 14)}
+  ${panel(W - 2, H - 2, 14)}
   ${icon(iconUrl, 22, 34, 64)}
   ${status ? `<text x="${W - 20}" y="29" text-anchor="end" font-size="12" class="muted">${esc(status)}</text>` : ""}
   <text x="104" y="${top}" font-size="19" font-weight="700" letter-spacing="-0.4" class="strong">${esc(p.name)}</text>
@@ -79,9 +105,13 @@ function tile(p, iconUrl) {
 }
 
 // The app being announced ("spotlight" in projects.json): a wide panel on a row of its own, first,
-// laid out like the profile card: a short label line, a big bold headline, and quiet facts on the right.
+// laid out like the profile card: a short label line, a big bold headline, and quiet facts on the
+// right, with an outline glowing in the app's accent colour.
 function spotlightTile(p, iconUrl) {
-  const W = 1020, H = 232, pad = 44, size = 144;
+  // M: room around the card for its glow.
+  const M = 14, W = 1020, H = 232 + 2 * M, pad = M + 40, size = 144;
+  const color = p.accent || accents[p.id];
+  const accent = /^#[0-9a-f]{6}$/i.test(color || "") ? color : "#9cc6f5";
   const version = versions[p.id];
   // "App Lock: Touch ID for any app on your Mac" reads as "Touch ID for any app on your Mac."
   let title = p.spotlight.title.replace(new RegExp(`^${p.name.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}\\s*[:–—-]\\s*`), "");
@@ -91,12 +121,12 @@ function spotlightTile(p, iconUrl) {
   const label = p.spotlight.label || "New";
   const facts = [...p.platforms, "Free"];
   const rx = W - pad;
-  const headTop = headline.length > 1 ? 120 : 142;
+  const headTop = M + (headline.length > 1 ? 120 : 142);
   return `<svg xmlns="http://www.w3.org/2000/svg" width="${W}" height="${H}" viewBox="0 0 ${W} ${H}" role="img" aria-label="${esc(p.name)}${version ? ` ${esc(version)}` : ""}: ${esc(title)}">
   <title>${esc(p.name)}</title>
-  ${panel(W, H, 18)}
+  ${panel(W - 2 * M, H - 2 * M, 18, { x: M, y: M, glow: accent })}
   ${icon(iconUrl, pad, (H - size) / 2, size)}
-  <text x="${tx}" y="76" font-size="18">
+  <text x="${tx}" y="${M + 76}" font-size="18">
     <tspan class="strong">${esc(label)}</tspan><tspan class="muted" dx="12">•</tspan><tspan class="soft" dx="12">${esc(p.name)}${version ? ` ${esc(version)}` : ""}</tspan>
   </text>
   ${headline.map((l, i) => `<text x="${tx}" y="${headTop + i * 46}" font-size="40" font-weight="700" letter-spacing="-1" class="strong">${esc(l)}</text>`).join("\n  ")}
