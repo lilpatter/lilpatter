@@ -6,9 +6,10 @@
 
 <!-- projects:start -->
 <p align="center">
-  <a href="https://lilpatter.github.io/keepsake/"><img src="./projects/keepsake-spotlight.svg" width="97%" alt="Keepsake 1.4.0: Keepsake 1.2.3: Fix FPS for RPCS3 games" /></a>
+  <a href="https://lilpatter.github.io/applock/"><img src="./projects/applock-spotlight.svg" width="97%" alt="App Lock 1.1.0: App Lock: Touch ID for any app on your Mac" /></a>
 </p>
 <p align="center">
+  <a href="https://lilpatter.github.io/keepsake/"><img src="./projects/keepsake.svg" width="32%" alt="Keepsake: Your emulator games and saves, in one place." /></a>
   <a href="https://lilpatter.github.io/catalyst/"><img src="./projects/catalyst.svg" width="32%" alt="Catalyst: One home for movies and series." /></a>
   <a href="https://lilpatter.github.io/hangar/"><img src="./projects/hangar.svg" width="32%" alt="Hangar: Every Steam account, one click away." /></a>
   <a href="https://lilpatter.github.io/verdant/"><img src="./projects/verdant.svg" width="32%" alt="Verdant: GeForce driver updates, without the NVIDIA App." /></a>
