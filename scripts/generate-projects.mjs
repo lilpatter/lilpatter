@@ -39,25 +39,17 @@ async function dataUrl(path) {
 const FONT = `Inter, -apple-system, BlinkMacSystemFont, "Segoe UI", Helvetica, Arial, sans-serif`;
 const STATUS_TEXT = { "in-development": "In development", beta: "Beta" };
 
-// A panel of w × h at (x, y). With `glow` (a #rrggbb colour) its outline glows in that colour,
-// breathing slowly, with a light sweeping along it; the glow needs room around the panel.
+// A panel of w × h at (x, y). With `glow` (a #rrggbb colour) its outline is drawn in that
+// colour, with a glowing band of light travelling round it; the glow needs room around the panel.
 function panel(w, h, r, { x = 1, y = 1, glow } = {}) {
-  const glowDefs = glow
-    ? `<filter id="glow" x="-20%" y="-60%" width="140%" height="220%"><feGaussianBlur stdDeviation="7"/></filter>
-    <linearGradient id="sweep" x1="0" y1="0" x2="1" y2="0">
-      <stop offset="0" stop-color="#fff" stop-opacity="0"/>
-      <stop offset="0.5" stop-color="#fff" stop-opacity="0.9"/>
-      <stop offset="1" stop-color="#fff" stop-opacity="0"/>
-    </linearGradient>
-    <mask id="edge"><rect x="${x}" y="${y}" width="${w}" height="${h}" rx="${r}" fill="none" stroke="#fff" stroke-width="2"/></mask>`
-    : "";
+  const edge = `x="${x}" y="${y}" width="${w}" height="${h}" rx="${r}"`;
+  const light = glow ? mix(glow, "#ffffff", 0.55) : "";
+  const glowDefs = glow ? `<filter id="glow" x="-10%" y="-30%" width="120%" height="160%"><feGaussianBlur stdDeviation="5"/></filter>` : "";
   const glowStyle = glow
     ? `
-      .halo { animation: breathe 3.2s ease-in-out infinite; }
-      .sweep { animation: sweep 4.5s linear infinite; }
-      @keyframes breathe { 0%, 100% { opacity: 0.45; } 50% { opacity: 0.95; } }
-      @keyframes sweep { from { transform: translateX(-${w}px); } to { transform: translateX(${w}px); } }
-      @media (prefers-reduced-motion: reduce) { .halo, .sweep { animation: none; } }`
+      .orbit { stroke-dasharray: 16 84; animation: orbit 6s linear infinite; }
+      @keyframes orbit { from { stroke-dashoffset: 0; } to { stroke-dashoffset: -100; } }
+      @media (prefers-reduced-motion: reduce) { .orbit { animation: none; } }`
     : "";
   return `<defs>
     <linearGradient id="sheen" x1="0" y1="0" x2="0" y2="1">
@@ -72,12 +64,19 @@ function panel(w, h, r, { x = 1, y = 1, glow } = {}) {
       .muted { fill: #7d8590; }${glowStyle}
     </style>
   </defs>
-  ${glow ? `<rect class="halo" x="${x}" y="${y}" width="${w}" height="${h}" rx="${r}" fill="${glow}" filter="url(#glow)"/>` : ""}
-  <rect x="${x}" y="${y}" width="${w}" height="${h}" rx="${r}" fill="#161b22"/>
-  <rect x="${x}" y="${y}" width="${w}" height="${h}" rx="${r}" fill="url(#sheen)" stroke="${glow || "#30363d"}"${glow ? ` stroke-opacity="0.75"` : ""}/>
-  ${glow ? `<g mask="url(#edge)"><rect class="sweep" x="${x}" y="${y - 2}" width="${w * 0.35}" height="${h + 4}" fill="url(#sweep)"/></g>` : ""}`
+  ${glow ? `<rect class="orbit" ${edge} pathLength="100" fill="none" stroke="${glow}" stroke-width="8" stroke-linecap="round" filter="url(#glow)"/>` : ""}
+  <rect ${edge} fill="#161b22"/>
+  <rect ${edge} fill="url(#sheen)" stroke="${glow || "#30363d"}"${glow ? ` stroke-opacity="0.55"` : ""}/>
+  ${glow ? `<rect class="orbit" ${edge} pathLength="100" fill="none" stroke="${light}" stroke-width="1.5" stroke-linecap="round"/>` : ""}`
     .replace(/\n\s*(?=\n)/g, "") // the lines left empty without a glow
     .trimEnd();
+}
+
+// Blends two #rrggbb colours: t of `a` into `b`.
+function mix(a, b, t) {
+  const rgb = (h) => [1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16));
+  const [p, q] = [rgb(a), rgb(b)];
+  return "#" + p.map((v, i) => Math.round(v * t + q[i] * (1 - t)).toString(16).padStart(2, "0")).join("");
 }
 
 function icon(href, x, y, size) {
@@ -106,7 +105,7 @@ function tile(p, iconUrl) {
 
 // The app being announced ("spotlight" in projects.json): a wide panel on a row of its own, first,
 // laid out like the profile card: a short label line, a big bold headline, and quiet facts on the
-// right, with an outline glowing in the app's accent colour.
+// right, and a glowing light travelling round its outline in the app's accent colour.
 function spotlightTile(p, iconUrl) {
   // M: room around the card for its glow.
   const M = 14, W = 1020, H = 232 + 2 * M, pad = M + 40, size = 144;
