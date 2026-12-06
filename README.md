@@ -6,7 +6,7 @@
 
 <!-- projects:start -->
 <p align="center">
-  <a href="https://lilpatter.github.io/applock/"><img src="./projects/applock-spotlight.svg" width="97%" alt="App Lock 1.1.0: App Lock: Touch ID for any app on your Mac" /></a>
+  <a href="https://lilpatter.github.io/applock/"><img src="./projects/applock-spotlight.svg" width="100%" alt="App Lock 1.1.0: App Lock: Touch ID for any app on your Mac" /></a>
 </p>
 <p align="center">
   <a href="https://lilpatter.github.io/keepsake/"><img src="./projects/keepsake.svg" width="32%" alt="Keepsake: Your emulator games and saves, in one place." /></a>
